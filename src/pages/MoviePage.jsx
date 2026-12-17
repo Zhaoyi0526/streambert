@@ -10,7 +10,14 @@ import {
 import {
   tmdbFetch,
   imgUrl,
-  PLAYER_SOURCES,
+  getPlayerSources,
+  getSource,
+  pickSourceId,
+  resolveSource,
+  sourceFailsOver,
+  sourceHasDubToggle,
+  sourceUsesHiAnimeLoader,
+  sourceLabel,
   getSourceUrl,
   sourceSupportsProgress,
   sourceSkipsResetGuard,
@@ -22,7 +29,7 @@ import {
   fetchAnilistData,
   cleanAnilistDescription,
   isAnimeContent,
-  ANIME_DEFAULT_SOURCE,
+  pickAnimeSourceId,
   NON_ANIME_DEFAULT_SOURCE,
   NEEDS_INTERCEPT,
   CLEAN_USER_AGENT,
@@ -109,7 +116,7 @@ export default function MoviePage({
   const [m3u8Url, setM3u8Url] = useState(null);
   const [interceptedSubs, setInterceptedSubs] = useState([]);
   const [playerSource, setPlayerSource] = useState(
-    () => storage.get("playerSource") || NON_ANIME_DEFAULT_SOURCE,
+    () => pickSourceId(storage.get("playerSource"), NON_ANIME_DEFAULT_SOURCE),
   );
 
   // Accent colour + subtitle lang come from App-level state (via props),
@@ -357,16 +364,20 @@ export default function MoviePage({
       if (!sourceIsAnimeCapable(playerSource)) {
         const saved = storage.get("playerSource");
         setPlayerSource(
-          sourceIsAnimeCapable(saved) ? saved : ANIME_DEFAULT_SOURCE,
+          pickAnimeSourceId(saved),
         );
       }
     } else {
       // Switch back to non-anime source if current source is anime-only
-      const currentSrc = PLAYER_SOURCES.find((s) => s.id === playerSource);
+      const currentSrc = getSource(playerSource);
       if (currentSrc?.tag) {
         const saved = storage.get("playerSource");
-        const savedSrc = PLAYER_SOURCES.find((s) => s.id === saved);
-        setPlayerSource(!savedSrc?.tag ? saved : NON_ANIME_DEFAULT_SOURCE);
+        const savedSrc = getSource(saved);
+        setPlayerSource(
+          savedSrc && !savedSrc.tag
+            ? pickSourceId(saved, NON_ANIME_DEFAULT_SOURCE)
+            : NON_ANIME_DEFAULT_SOURCE,
+        );
       }
     }
     return () => {
@@ -404,41 +415,33 @@ export default function MoviePage({
     setResolveError(null);
     const startTime = storage.get("dlTime_" + progressKey) || 0;
     let mounted = true;
-    window.electron
-      .resolveHiAnime({
-        title,
-        seasonNumber: 1,
-        episodeNumber: 1,
-        isMovie: true,
-        translationType: dubMode,
-      })
+    resolveSource(playerSource, {
+      type: "movie",
+      tmdbId: item.id,
+      title,
+      originalTitle: item.original_title || details?.original_title || null,
+      year: (item.release_date || details?.release_date || "").slice(0, 4),
+      dubMode,
+      startTime,
+      isAnime,
+      apiKey,
+    })
       .then((res) => {
         if (!mounted) return;
-        if (res?.ok && res.url) {
+        if (res?.ok && res.playerUrl) {
           clearFailoverSource(epKey);
-          if (res.isDirectMp4 !== undefined) {
-            window.electron
-              .setPlayerVideo({
-                url: res.url,
-                referer: res.referer || "https://hianime.at/",
-                subtitle: res.subtitle || null,
-                startTime,
-              })
-              .then((r) => {
-                if (!mounted) return;
-                resolvedPlayerUrlRef.current = r.playerUrl;
-                setResolvedPlayerUrl(r.playerUrl);
-                setM3u8Url(res.url);
-              })
-              .catch(() => {
-                if (mounted) setResolveError(i18n.t("movie.localPlayerFailed"));
-              });
-          } else {
-            resolvedPlayerUrlRef.current = res.url;
-            setResolvedPlayerUrl(res.url);
-          }
+          resolvedPlayerUrlRef.current = res.playerUrl;
+          setResolvedPlayerUrl(res.playerUrl);
+          if (res.downloadUrl) setM3u8Url(res.downloadUrl);
+        } else if (!res?.notFound || !sourceFailsOver(playerSource)) {
+          setResolveError(
+            res?.error ||
+              i18n.t("movie.notFoundOnSource", {
+                source: sourceLabel(playerSource),
+              }),
+          );
         } else {
-          // HiAnime doesn't have this title → switch to the next source
+          // Source doesn't have this title → switch to the next source
           // automatically and remember the choice for next time.
           const next = getNextNonAsyncSource(playerSource);
           if (next) {
@@ -450,7 +453,12 @@ export default function MoviePage({
             setResolveError(null);
             setPlayerSource(next);
           } else {
-            setResolveError(res?.error || i18n.t("movie.notFoundOnHiAnime"));
+            setResolveError(
+              res?.error ||
+                i18n.t("movie.notFoundOnSource", {
+                  source: sourceLabel(playerSource),
+                }),
+            );
           }
         }
       })
@@ -1001,7 +1009,7 @@ export default function MoviePage({
                   borderRadius: "inherit",
                 }}
               >
-                {sourceIsAsync(playerSource) ? (
+                {sourceUsesHiAnimeLoader(playerSource) ? (
                   <HiAnimeLoader
                     what="movie"
                     playerStarting={!resolvingUrl && !!resolvedPlayerUrl}
@@ -1012,8 +1020,7 @@ export default function MoviePage({
                     <span style={{ fontSize: 14, color: "var(--text2)" }}>
                       {t("movie.loadingSource", {
                         source:
-                          PLAYER_SOURCES.find((s) => s.id === playerSource)
-                            ?.label ?? t("movie.sourceLower"),
+                          sourceLabel(playerSource) ?? t("movie.sourceLower"),
                       })}
                     </span>
                   </>
@@ -1038,13 +1045,17 @@ export default function MoviePage({
               >
                 <span style={{ fontSize: 28 }}>⚠️</span>
                 <span style={{ fontSize: 14, color: "var(--text2)" }}>
-                  {t("movie.notFoundOnHiAnime")}
+                  {t("movie.notFoundOnSource", {
+                    source: sourceLabel(playerSource),
+                  })}
                 </span>
                 <span style={{ fontSize: 12, color: "var(--text3)" }}>
                   {resolveError}
                 </span>
                 <span style={{ fontSize: 12, color: "var(--text3)" }}>
-                  {t("movie.tryDifferentSourceOrDub")}
+                  {sourceHasDubToggle(playerSource)
+                    ? t("movie.tryDifferentSourceOrDub")
+                    : t("movie.tryDifferentSource")}
                 </span>
               </div>
             )}
@@ -1163,11 +1174,10 @@ export default function MoviePage({
                 title={t("movie.changeSource")}
               >
                 <SourceIcon />
-                {PLAYER_SOURCES.find((s) => s.id === playerSource)?.label ??
-                  t("movie.source")}
+                {sourceLabel(playerSource) ?? t("movie.source")}
               </button>
               {/* Sub/Dub toggle: HiAnime, and anime-capable sources (Vidnest) on anime titles */}
-              {(sourceIsAsync(playerSource) ||
+              {(sourceHasDubToggle(playerSource) ||
                 (isAnime && sourceSupportsAnime(playerSource))) && (
                 <button
                   className="player-overlay-btn"
@@ -1238,7 +1248,7 @@ export default function MoviePage({
                 style={{ top: menuPos.top, left: menuPos.left }}
                 onClick={(e) => e.stopPropagation()}
               >
-                {PLAYER_SOURCES.map((src) => (
+                {getPlayerSources().map((src) => (
                   <button
                     key={src.id}
                     className={

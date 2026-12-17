@@ -2,6 +2,12 @@ import { useState, useEffect, useRef } from "react";
 import { useTranslation, Trans } from "react-i18next";
 import { UI_LANGUAGES, resolveLanguage } from "../i18n";
 import UpdateModal from "../components/UpdateModal";
+import Toggle from "../components/Toggle";
+import HomeSectionsSettings from "../components/settings/HomeSectionsSettings";
+import {
+  PlayerSourcesSection,
+  MediaServersSection,
+} from "../components/settings/SourcesSettings";
 import {
   storage,
   STORAGE_KEYS,
@@ -26,12 +32,6 @@ import {
   UPDATE_SOURCES,
   DEFAULT_UPDATE_SOURCE,
 } from "../utils/updates";
-import {
-  HOME_ROWS,
-  loadHomeLayout,
-  loadHomeViewMode,
-  saveHomeViewMode,
-} from "../utils/homeLayout";
 import { collectBackupData, restoreBackupData } from "../utils/backup";
 import { formatBytes } from "../utils/storage";
 
@@ -379,41 +379,6 @@ function ConfirmDialog({
   );
 }
 
-// ── Toggle Switch ─────────────────────────────────────────────────────────────
-function Toggle({ value, onChange, title }) {
-  return (
-    <button
-      onClick={() => onChange(!value)}
-      title={title}
-      style={{
-        background: value ? "var(--red)" : "var(--surface2)",
-        border: "1px solid " + (value ? "var(--red)" : "var(--border)"),
-        borderRadius: 20,
-        width: 40,
-        height: 22,
-        cursor: "pointer",
-        position: "relative",
-        flexShrink: 0,
-        transition: "background 0.2s, border-color 0.2s",
-      }}
-    >
-      <span
-        style={{
-          position: "absolute",
-          top: 2,
-          left: value ? 20 : 2,
-          width: 16,
-          height: 16,
-          background: "#fff",
-          borderRadius: "50%",
-          transition: "left 0.2s",
-          boxShadow: "0 1px 3px rgba(0,0,0,0.3)",
-        }}
-      />
-    </button>
-  );
-}
-
 // ── Status Badge ──────────────────────────────────────────────────────────────
 function StatusBadge({ status }) {
   if (!status) return null;
@@ -756,215 +721,6 @@ function VersionSection() {
         </div>
         {autoSaved && (
           <span style={{ fontSize: 12, color: "#48c774" }}>
-            {t("settings.common.savedCheck")}
-          </span>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ── Home Layout Section ───────────────────────────────────────────────────────
-function HomeLayoutSection() {
-  const { t } = useTranslation();
-  const [order, setOrder] = useState(() => {
-    const { order: o } = loadHomeLayout();
-    return o;
-  });
-  const [visible, setVisible] = useState(() => {
-    const { visible: v } = loadHomeLayout();
-    return v;
-  });
-  const [viewMode, setViewMode] = useState(() => loadHomeViewMode());
-  const [saved, setSaved] = useState(false);
-  const dragItem = useRef(null);
-  const dragOver = useRef(null);
-
-  const handleDragStart = (idx) => {
-    dragItem.current = idx;
-  };
-  const handleDragEnter = (idx) => {
-    dragOver.current = idx;
-  };
-  const handleDragEnd = () => {
-    const newOrder = [...order];
-    const dragged = newOrder.splice(dragItem.current, 1)[0];
-    newOrder.splice(dragOver.current, 0, dragged);
-    dragItem.current = null;
-    dragOver.current = null;
-    setOrder(newOrder);
-  };
-
-  const toggleVisible = (id) => {
-    setVisible((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
-
-  const handleSave = () => {
-    storage.set(STORAGE_KEYS.HOME_ROW_ORDER, order);
-    storage.set(STORAGE_KEYS.HOME_ROW_VISIBLE, visible);
-    saveHomeViewMode(viewMode);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
-  };
-
-  const rowLabels = Object.fromEntries(
-    HOME_ROWS.map((r) => [r.id, r.labelKey ? t(r.labelKey) : r.label]),
-  );
-
-  return (
-    <div style={{ marginBottom: 40 }}>
-      <div className="settings-section-title">
-        {t("settings.homeLayout.title")}
-      </div>
-      <div
-        style={{
-          fontSize: 13,
-          color: "var(--text3)",
-          marginBottom: 16,
-          lineHeight: 1.6,
-        }}
-      >
-        {t("settings.homeLayout.description")}
-      </div>
-
-      {/* ── View mode selector ── */}
-      <div style={{ marginBottom: 20 }}>
-        <div
-          style={{
-            fontSize: 13,
-            fontWeight: 600,
-            color: "var(--text2)",
-            marginBottom: 8,
-            textTransform: "uppercase",
-            letterSpacing: "0.05em",
-          }}
-        >
-          {t("settings.homeLayout.rowStyle")}
-        </div>
-        <div style={{ display: "flex", gap: 10 }}>
-          {[
-            {
-              value: "carousel",
-              label: t("settings.homeLayout.carousel"),
-              desc: t("settings.homeLayout.carouselDesc"),
-            },
-            {
-              value: "list",
-              label: t("settings.homeLayout.grid"),
-              desc: t("settings.homeLayout.gridDesc"),
-            },
-          ].map(({ value, label, desc }) => (
-            <button
-              key={value}
-              onClick={() => setViewMode(value)}
-              style={{
-                flex: 1,
-                maxWidth: 220,
-                padding: "10px 14px",
-                borderRadius: 8,
-                border: `2px solid ${viewMode === value ? "var(--red)" : "var(--border)"}`,
-                background:
-                  viewMode === value
-                    ? "color-mix(in srgb, var(--red) 12%, var(--surface))"
-                    : "var(--surface)",
-                color: viewMode === value ? "var(--text)" : "var(--text2)",
-                cursor: "pointer",
-                textAlign: "left",
-                transition: "border-color 0.15s, background 0.15s",
-              }}
-            >
-              <div style={{ fontWeight: 600, fontSize: 14 }}>{label}</div>
-              <div
-                style={{ fontSize: 12, color: "var(--text3)", marginTop: 2 }}
-              >
-                {desc}
-              </div>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: 8,
-          maxWidth: 480,
-        }}
-      >
-        {order.map((id, idx) => (
-          <div
-            key={id}
-            draggable
-            onDragStart={() => handleDragStart(idx)}
-            onDragEnter={() => handleDragEnter(idx)}
-            onDragEnd={handleDragEnd}
-            onDragOver={(e) => e.preventDefault()}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 12,
-              background: "var(--surface)",
-              border: "1px solid var(--border)",
-              borderRadius: 8,
-              padding: "10px 14px",
-              cursor: "grab",
-              opacity: visible[id] ? 1 : 0.45,
-              transition: "opacity 0.2s",
-              userSelect: "none",
-            }}
-          >
-            {/* Drag handle */}
-            <span
-              style={{
-                color: "var(--text3)",
-                fontSize: 16,
-                lineHeight: 1,
-                flexShrink: 0,
-              }}
-            >
-              ⠿
-            </span>
-
-            {/* Label */}
-            <span
-              style={{
-                flex: 1,
-                fontSize: 14,
-                fontWeight: 500,
-                color: "var(--text)",
-              }}
-            >
-              {rowLabels[id] || id}
-            </span>
-
-            {/* Toggle */}
-            <Toggle
-              value={visible[id]}
-              onChange={() => toggleVisible(id)}
-              title={
-                visible[id]
-                  ? t("settings.homeLayout.hideRow")
-                  : t("settings.homeLayout.showRow")
-              }
-            />
-          </div>
-        ))}
-      </div>
-
-      <div
-        style={{
-          marginTop: 16,
-          display: "flex",
-          alignItems: "center",
-          gap: 12,
-        }}
-      >
-        <button className="btn btn-primary" onClick={handleSave}>
-          {t("settings.homeLayout.save")}
-        </button>
-        {saved && (
-          <span style={{ fontSize: 13, color: "#48c774" }}>
             {t("settings.common.savedCheck")}
           </span>
         )}
@@ -2714,6 +2470,23 @@ const SECTION_NAV = [
     ],
   },
   {
+    id: "sources",
+    labelKey: "settings.nav.sources",
+    icon: "⇄",
+    keywords: [
+      "source",
+      "provider",
+      "media server",
+      "jellyfin",
+      "emby",
+      "plex",
+      "nas",
+      "local",
+      "folder",
+      "library",
+    ],
+  },
+  {
     id: "subtitles",
     labelKey: "settings.nav.subtitles",
     icon: "CC",
@@ -3486,6 +3259,7 @@ export default function SettingsPage({
   const secUpdates = useRef(null);
   const secContent = useRef(null);
   const secPlayback = useRef(null);
+  const secSources = useRef(null);
   const secSubtitles = useRef(null);
   const secDownloads = useRef(null);
   const secNotifications = useRef(null);
@@ -3499,6 +3273,7 @@ export default function SettingsPage({
     updates: secUpdates,
     content: secContent,
     playback: secPlayback,
+    sources: secSources,
     subtitles: secSubtitles,
     downloads: secDownloads,
     notifications: secNotifications,
@@ -4347,6 +4122,19 @@ export default function SettingsPage({
         </div>
 
         {/* ══════════════════════════════════════════════════════════════════ */}
+        {/* GROUP: SOURCES & MEDIA SERVERS                                     */}
+        {/* ══════════════════════════════════════════════════════════════════ */}
+        <div ref={secSources} style={{ scrollMarginTop: 80 }}>
+          <SectionGroupHeader
+            title={t("settings.groups.sources.title")}
+            subtitle={t("settings.groups.sources.subtitle")}
+          />
+          <MediaServersSection />
+          <Divider />
+          <PlayerSourcesSection />
+        </div>
+
+        {/* ══════════════════════════════════════════════════════════════════ */}
         {/* GROUP: SUBTITLES                                                   */}
         {/* ══════════════════════════════════════════════════════════════════ */}
         <div ref={secSubtitles} style={{ scrollMarginTop: 80 }}>
@@ -4447,7 +4235,7 @@ export default function SettingsPage({
             title={t("settings.groups.interface.title")}
             subtitle={t("settings.groups.interface.subtitle")}
           />
-          <HomeLayoutSection />
+          <HomeSectionsSettings />
           <Divider />
           <StartPageSection />
           <Divider />

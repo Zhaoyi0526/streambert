@@ -260,6 +260,7 @@ function register() {
 
 module.exports = {
   register,
+  secureStoreGet,
   applySecretMigrationIfNeeded,
   writeSecretMigration,
   loadScheduledBackupSettings,

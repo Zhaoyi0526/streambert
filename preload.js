@@ -74,6 +74,12 @@ contextBridge.exposeInMainWorld("electron", {
   },
   debugHiAnime: (args) => ipcRenderer.invoke("debug-hianime", args),
 
+  // Own media servers (Jellyfin / Emby / Plex / local folders)
+  mediaServerResolve: (args) => ipcRenderer.invoke("media-server-resolve", args),
+  mediaServerTest: (args) => ipcRenderer.invoke("media-server-test", args),
+  mediaServerRecent: (args) => ipcRenderer.invoke("media-server-recent", args),
+  mediaServerRescan: (args) => ipcRenderer.invoke("media-server-rescan", args),
+
   // App version (from package.json via Electron)
   getAppVersion: () => ipcRenderer.invoke("get-app-version"),
 

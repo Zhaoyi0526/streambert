@@ -135,7 +135,8 @@
       "interface": "",
       "library": "",
       "backup": "",
-      "storage": ""
+      "storage": "",
+      "sources": "片源"
     },
     "topBar": {
       "searchPlaceholder": "",
@@ -191,6 +192,10 @@
       "storage": {
         "title": "",
         "subtitle": ""
+      },
+      "sources": {
+        "title": "片源与媒体服务器",
+        "subtitle": "你自己的媒体服务器，以及播放器中可用的片源"
       }
     },
     "general": {
@@ -404,6 +409,69 @@
       "home": "",
       "history": "",
       "downloads": ""
+    },
+    "sources": {
+      "title": "播放器片源",
+      "description": "选择哪些片源出现在播放器的片源菜单中。上方添加的媒体服务器会自动出现在这里。",
+      "kindLibrary": "我的媒体库",
+      "kindBuiltin": "内置"
+    },
+    "mediaServers": {
+      "title": "媒体服务器",
+      "description": "直接播放你自己的 Jellyfin、Emby、Plex 服务器或本地 / NAS 文件夹中的内容。每个服务器都会成为播放器中的一个片源；按 TMDB ID（或名称 + 年份）匹配影片。",
+      "type": "类型",
+      "localLabel": "本地 / NAS 文件夹",
+      "help": {
+        "jellyfin": "在 Jellyfin 的 控制台 → API 密钥 中创建 API Key（也可以使用用户的访问令牌）。",
+        "emby": "在 Emby 的 设置 → 高级 → API 密钥 中创建 API Key。",
+        "plex": "填写你的 X-Plex-Token（Plex Web → 任意条目 → ⋯ → 获取信息 → 查看 XML，地址栏中的 token 参数）。",
+        "local": "选择本机或已挂载 NAS 共享（SMB/NFS）中的文件夹。推荐命名：\"电影名 (2010)/电影名 (2010).mkv\"、\"剧名/Season 1/剧名 S01E01.mkv\"。在文件夹名中加入 [tmdbid-123] 可精确匹配。"
+      },
+      "name": "名称",
+      "url": "服务器地址",
+      "plexToken": "X-Plex-Token",
+      "apiKey": "API Key / 访问令牌",
+      "tokenUnchanged": "••••••（保持不变）",
+      "userId": "用户 ID（可选）",
+      "userIdPlaceholder": "自动检测",
+      "folders": "媒体库文件夹",
+      "addFolder": "添加",
+      "playback": "播放方式",
+      "playbackModes": {
+        "auto": "自动",
+        "direct": "直接播放",
+        "transcode": "服务器转码 (HLS)"
+      },
+      "playbackHint": "自动：H.264/VP9/AV1 编码的 MP4/WebM 直接播放，其余格式（如 MKV、HEVC、DTS）交给服务器转码。",
+      "errUrl": "请输入以 http:// 或 https:// 开头的地址",
+      "errToken": "需要填写 API Key / 令牌",
+      "errPaths": "请至少添加一个文件夹",
+      "cancel": "取消",
+      "test": "测试",
+      "testing": "测试中…",
+      "rescan": "重新扫描",
+      "edit": "编辑",
+      "remove": "移除",
+      "confirmRemove": "确定移除「{{name}}」？",
+      "add": "添加媒体服务器",
+      "pickerHint": "在播放器的片源菜单中选择 {{names}} 即可播放你媒体库中的内容。"
+    },
+    "homeSections": {
+      "description": "拖动排序，开关控制显示或隐藏。可以添加自定义分区，例如韩剧、综艺、TMDB 片单，或媒体服务器的最近添加。",
+      "kindPreset": "预设",
+      "titlePlaceholder": "分区标题（可选）",
+      "tv": "剧集",
+      "movie": "电影",
+      "anyGenre": "任意类型",
+      "anyLanguage": "任意原始语言",
+      "countryPlaceholder": "出品国家（如 KR、CN）",
+      "listIdPlaceholder": "TMDB 片单 ID（themoviedb.org/list/<id>）",
+      "noServers": "请先在 设置 → 片源 中添加媒体服务器。",
+      "recentOn": "{{name}} 最近添加",
+      "add": "添加分区",
+      "addSection": "添加分区",
+      "rename": "重命名",
+      "remove": "删除分区"
     }
   },
   "closeConfirm": {
@@ -747,7 +815,9 @@
     "download": "",
     "noProgressTrackingTitle": "",
     "noTracking": "",
-    "markProgress": ""
+    "markProgress": "",
+    "notFoundOnSource": "在 {{source}} 上未找到该电影",
+    "tryDifferentSource": "请从片源菜单中选择其他片源。"
   },
   "home": {
     "rows": {
@@ -764,7 +834,22 @@
     },
     "heroType": "",
     "watchNow": "",
-    "moreInfo": ""
+    "moreInfo": "",
+    "sectionTypes": {
+      "tmdbDiscover": "TMDB 发现",
+      "tmdbList": "TMDB 片单",
+      "mediaServerRecent": "最近添加（媒体服务器）"
+    },
+    "presets": {
+      "kdrama": "韩剧",
+      "cdrama": "华语剧",
+      "jdrama": "日剧",
+      "anime": "动画番剧",
+      "variety": "真人秀 / 综艺",
+      "talk": "脱口秀",
+      "documentaries": "纪录片",
+      "chineseMovies": "华语电影"
+    }
   },
   "mediaCard": {
     "noImage": "",
@@ -913,7 +998,8 @@
       "generic": "",
       "trySourceOrDub": "",
       "resolveIdFailed": "",
-      "errorTrySource": ""
+      "errorTrySource": "",
+      "episodeNotFoundOnSource": "在 {{source}} 上未找到该集"
     },
     "popout": {
       "playing": "",

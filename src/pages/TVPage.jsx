@@ -17,7 +17,14 @@ import {
 import {
   tmdbFetch,
   imgUrl,
-  PLAYER_SOURCES,
+  getPlayerSources,
+  getSource,
+  pickSourceId,
+  resolveSource,
+  sourceFailsOver,
+  sourceHasDubToggle,
+  sourceUsesHiAnimeLoader,
+  sourceLabel,
   getSourceUrl,
   sourceSupportsProgress,
   sourceSkipsResetGuard,
@@ -32,7 +39,7 @@ import {
   buildAnilistSeasons,
   cleanAnilistDescription,
   isAnimeContent,
-  ANIME_DEFAULT_SOURCE,
+  pickAnimeSourceId,
   NON_ANIME_DEFAULT_SOURCE,
   NEEDS_INTERCEPT,
   CLEAN_USER_AGENT,
@@ -449,7 +456,7 @@ export default function TVPage({
   const [m3u8Url, setM3u8Url] = useState(null);
   const [interceptedSubs, setInterceptedSubs] = useState([]);
   const [playerSource, setPlayerSource] = useState(
-    () => storage.get("playerSource") || NON_ANIME_DEFAULT_SOURCE,
+    () => pickSourceId(storage.get("playerSource"), NON_ANIME_DEFAULT_SOURCE),
   );
   // Accent colour + subtitle lang come from App-level state (via props),
   // so they are always fresh after Settings save without any extra storage reads.
@@ -476,6 +483,7 @@ export default function TVPage({
   // Refs mirror the above so the resolve-effect can guard without stale closures
   const resolvingUrlRef = useRef(false);
   const resolvedPlayerUrlRef = useRef(null);
+  const playerEpRef = useRef(null);
   const [anilistData, setAnilistData] = useState(null);
   const [anilistSeasons, setAnilistSeasons] = useState(null); // [{seasonNum, title, episodes, year}]
   const [anilistLoading, setAnilistLoading] = useState(false);
@@ -746,17 +754,21 @@ export default function TVPage({
       if (!sourceIsAnimeCapable(playerSource)) {
         const saved = storage.get("playerSource");
         setPlayerSource(
-          sourceIsAnimeCapable(saved) ? saved : ANIME_DEFAULT_SOURCE,
+          pickAnimeSourceId(saved),
         );
       }
     } else {
       setAnilistLoading(false);
       // Switch back to non-anime source if current source is anime-only
-      const currentSrc = PLAYER_SOURCES.find((s) => s.id === playerSource);
+      const currentSrc = getSource(playerSource);
       if (currentSrc?.tag) {
         const saved = storage.get("playerSource");
-        const savedSrc = PLAYER_SOURCES.find((s) => s.id === saved);
-        setPlayerSource(!savedSrc?.tag ? saved : NON_ANIME_DEFAULT_SOURCE);
+        const savedSrc = getSource(saved);
+        setPlayerSource(
+          savedSrc && !savedSrc.tag && !savedSrc.movieOnly
+            ? pickSourceId(saved, NON_ANIME_DEFAULT_SOURCE)
+            : NON_ANIME_DEFAULT_SOURCE,
+        );
       }
     }
     return () => {
@@ -804,41 +816,42 @@ export default function TVPage({
     const progressKey = `tv_${item.id}_s${selectedSeason}e${epNum}`;
     const startTime = storage.get("dlTime_" + progressKey) || 0;
     let mounted = true;
-    window.electron
-      .resolveHiAnime({
-        title,
-        seasonNumber: selectedSeason,
-        episodeNumber: epNum,
-        translationType: dubMode,
-      })
+    const d = details || item;
+    // TMDB numbering (after episode-group / AniList mapping) for TMDB-keyed
+    // sources such as media servers; display numbering for title-based ones.
+    const tmdbEp = playerEpRef.current || {};
+    resolveSource(playerSource, {
+      type: "tv",
+      tmdbId: item.id,
+      title,
+      originalTitle: d.original_name || null,
+      year: (d.first_air_date || "").slice(0, 4),
+      season: tmdbEp.season ?? selectedSeason,
+      episode: tmdbEp.episode ?? epNum,
+      displaySeason: selectedSeason,
+      displayEpisode: epNum,
+      dubMode,
+      startTime,
+      isAnime,
+      apiKey,
+    })
       .then((res) => {
         if (!mounted) return;
-        if (res?.ok && res.url) {
+        if (res?.ok && res.playerUrl) {
           clearFailoverSource(epKey);
-          if (res.isDirectMp4 !== undefined) {
-            window.electron
-              .setPlayerVideo({
-                url: res.url,
-                referer: res.referer || "https://hianime.at/",
-                subtitle: res.subtitle || null,
-                startTime,
-              })
-              .then((r) => {
-                if (!mounted) return;
-                resolvedPlayerUrlRef.current = r.playerUrl;
-                setResolvedPlayerUrl(r.playerUrl);
-                // Also expose raw url so download button can use it
-                setM3u8Url(res.url);
-              })
-              .catch(() => {
-                if (mounted) setResolveError(t("tv.errors.localPlayerFailed"));
-              });
-          } else {
-            resolvedPlayerUrlRef.current = res.url;
-            setResolvedPlayerUrl(res.url);
-          }
+          resolvedPlayerUrlRef.current = res.playerUrl;
+          setResolvedPlayerUrl(res.playerUrl);
+          // Also expose raw url so download button can use it
+          if (res.downloadUrl) setM3u8Url(res.downloadUrl);
+        } else if (!res?.notFound || !sourceFailsOver(playerSource)) {
+          setResolveError(
+            res?.error ||
+              t("tv.errors.episodeNotFoundOnSource", {
+                source: sourceLabel(playerSource),
+              }),
+          );
         } else {
-          // HiAnime doesn't have this episode → switch to the next source
+          // Source doesn't have this episode → switch to the next source
           // automatically and remember the choice for next time.
           const next = getNextNonAsyncSource(playerSource);
           if (next) {
@@ -850,7 +863,12 @@ export default function TVPage({
             setResolveError(null);
             setPlayerSource(next);
           } else {
-            setResolveError(res?.error || t("tv.errors.episodeNotFound"));
+            setResolveError(
+              res?.error ||
+                t("tv.errors.episodeNotFoundOnSource", {
+                  source: sourceLabel(playerSource),
+                }),
+            );
           }
         }
       })
@@ -1010,6 +1028,7 @@ export default function TVPage({
     const rawEpisode = selectedEp._tmdbAbsolute ?? selectedEp.episode_number;
     return applyEpisodeMapping(item.id, rawSeason, rawEpisode, episodeGroupMap);
   }, [selectedEp, selectedSeason, item.id, episodeGroupMap]);
+  playerEpRef.current = playerEp;
 
   // ── Direct (non-async) player URL ─────────────────────────────────────────
   // Anime-capable sources (Vidnest) use their anime route: AniList id of the
@@ -1930,7 +1949,7 @@ export default function TVPage({
                       borderRadius: "inherit",
                     }}
                   >
-                    {sourceIsAsync(playerSource) ? (
+                    {sourceUsesHiAnimeLoader(playerSource) ? (
                       <HiAnimeLoader
                         what="episode"
                         playerStarting={!resolvingUrl && !!resolvedPlayerUrl}
@@ -1941,8 +1960,8 @@ export default function TVPage({
                         <span style={{ fontSize: 14, color: "var(--text2)" }}>
                           {t("tv.player.loadingSource", {
                             source:
-                              PLAYER_SOURCES.find((s) => s.id === playerSource)
-                                ?.label ?? t("tv.player.sourceFallback"),
+                              sourceLabel(playerSource) ??
+                              t("tv.player.sourceFallback"),
                           })}
                         </span>
                       </>
@@ -1967,13 +1986,17 @@ export default function TVPage({
                   >
                     <span style={{ fontSize: 28 }}>⚠️</span>
                     <span style={{ fontSize: 14, color: "var(--text2)" }}>
-                      {t("tv.errors.episodeNotFound")}
+                      {t("tv.errors.episodeNotFoundOnSource", {
+                        source: sourceLabel(playerSource),
+                      })}
                     </span>
                     <span style={{ fontSize: 12, color: "var(--text3)" }}>
                       {resolveError}
                     </span>
                     <span style={{ fontSize: 12, color: "var(--text3)" }}>
-                      {t("tv.errors.trySourceOrDub")}
+                      {sourceHasDubToggle(playerSource)
+                        ? t("tv.errors.trySourceOrDub")
+                        : t("movie.tryDifferentSource")}
                     </span>
                   </div>
                 )}
@@ -2279,11 +2302,11 @@ export default function TVPage({
                     title={t("tv.player.changeSource")}
                   >
                     <SourceIcon />
-                    {PLAYER_SOURCES.find((s) => s.id === playerSource)?.label ??
+                    {sourceLabel(playerSource) ??
                       t("tv.player.source")}
                   </button>
                   {/* Sub/Dub toggle: HiAnime, and anime-capable sources (Vidnest) on anime titles */}
-                  {(isAsync ||
+                  {(sourceHasDubToggle(playerSource) ||
                     (isAnime && sourceSupportsAnime(playerSource))) && (
                     <button
                       className="player-overlay-btn"
@@ -2355,7 +2378,7 @@ export default function TVPage({
                     style={{ top: menuPos.top, left: menuPos.left }}
                     onClick={(e) => e.stopPropagation()}
                   >
-                    {PLAYER_SOURCES.filter((src) => !src.movieOnly).map(
+                    {getPlayerSources().filter((src) => !src.movieOnly).map(
                       (src) => (
                         <button
                           key={src.id}
