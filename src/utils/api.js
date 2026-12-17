@@ -1,3 +1,11 @@
+import {
+  registerSourceProvider,
+  getSource,
+  getPlayerSources,
+} from "../sources/registry";
+import "../sources/mediaServers";
+import { resolveHiAnimeSource } from "../sources/hianime";
+
 const TMDB_BASE = "https://api.themoviedb.org/3";
 const IMG_BASE = "https://image.tmdb.org/t/p";
 
@@ -290,11 +298,19 @@ export const PLAYER_SOURCES = [
     note: null,
     supportsProgress: true,
     async: true,
+    resolve: resolveHiAnimeSource,
+    failover: true, // not found -> fall back to the next embed source
+    dubToggle: true,
+    loader: "hianime",
     params: {},
     movieUrl: (_id) => "https://hianime.at",
     tvUrl: (_id, _season, _ep) => "https://hianime.at",
   },
 ];
+
+// Built-in sources are just one provider of the pluggable registry
+// (src/sources/registry.js). Media servers etc. register their own providers.
+registerSourceProvider({ id: "builtin", getSources: () => PLAYER_SOURCES });
 
 // Sources that require a transparent webRequest intercept to load properly
 export const NEEDS_INTERCEPT = ["vidsrc", "devideosrc", "frembed", "kinohub"];
@@ -310,8 +326,8 @@ export const getSourceUrl = (
   accentColor = null,
   subtitleLang = null,
 ) => {
-  const src =
-    PLAYER_SOURCES.find((s) => s.id === sourceId) ?? PLAYER_SOURCES[0];
+  const src = getSource(sourceId) ?? PLAYER_SOURCES[0];
+  if (!src?.movieUrl) return null;
   // No usable ID yet (e.g. IMDb/Kinopoisk ID still being resolved) -> no URL
   if (!id) return null;
   // Movie-only source requested for a series -> no URL
@@ -350,10 +366,10 @@ export const CLEAN_USER_AGENT =
 
 // Source should be loaded with the cleaned Chromium UA
 export const sourceUsesCleanUa = (sourceId) =>
-  PLAYER_SOURCES.find((s) => s.id === sourceId)?.cleanUserAgent ?? false;
+  getSource(sourceId)?.cleanUserAgent ?? false;
 
 export const sourceNeedsImdb = (sourceId) =>
-  PLAYER_SOURCES.find((s) => s.id === sourceId)?.idType === "imdb";
+  getSource(sourceId)?.idType === "imdb";
 
 // ── TMDB -> IMDb ID conversion ────────────────────────────────────────────────
 // IMDb IDs never change, so they are cached for the whole session (separately
@@ -390,14 +406,14 @@ export function fetchImdbId(type, tmdbId, apiKey) {
 
 // Which ID a source expects: "tmdb" (default) | "imdb" | "kinopoisk"
 export const sourceIdType = (sourceId) =>
-  PLAYER_SOURCES.find((s) => s.id === sourceId)?.idType ?? "tmdb";
+  getSource(sourceId)?.idType ?? "tmdb";
 
 export const sourceNeedsKinopoisk = (sourceId) =>
   sourceIdType(sourceId) === "kinopoisk";
 
 // Source can only play movies (no series route yet)
 export const sourceIsMovieOnly = (sourceId) =>
-  PLAYER_SOURCES.find((s) => s.id === sourceId)?.movieOnly ?? false;
+  getSource(sourceId)?.movieOnly ?? false;
 
 // ── TMDB -> Kinopoisk ID conversion (via Wikidata) ────────────────────────────
 // Wikidata properties: P2603 Kinopoisk film ID, P4947 TMDB movie ID,
@@ -453,25 +469,55 @@ export function fetchKinopoiskId(type, tmdbId, apiKey) {
 }
 
 export const sourceSupportsProgress = (sourceId) =>
-  PLAYER_SOURCES.find((s) => s.id === sourceId)?.supportsProgress ?? false;
+  getSource(sourceId)?.supportsProgress ?? false;
 
 export const sourceProgressViaFrames = (sourceId) =>
-  PLAYER_SOURCES.find((s) => s.id === sourceId)?.progressViaFrames ?? false;
+  getSource(sourceId)?.progressViaFrames ?? false;
 
 export const sourceSkipsResetGuard = (sourceId) =>
-  PLAYER_SOURCES.find((s) => s.id === sourceId)?.skipResetGuard ?? false;
+  getSource(sourceId)?.skipResetGuard ?? false;
 
 export const sourceIsAsync = (sourceId) =>
-  PLAYER_SOURCES.find((s) => s.id === sourceId)?.async ?? false;
+  getSource(sourceId)?.async ?? false;
+
+// Resolver sources that should fall back to an embed source when not found
+export const sourceFailsOver = (sourceId) =>
+  getSource(sourceId)?.failover ?? false;
+
+export const sourceHasDubToggle = (sourceId) =>
+  getSource(sourceId)?.dubToggle ?? false;
+
+export const sourceUsesHiAnimeLoader = (sourceId) =>
+  getSource(sourceId)?.loader === "hianime";
+
+export const sourceLabel = (sourceId) => getSource(sourceId)?.label ?? null;
+
+export {
+  getPlayerSources,
+  getSource,
+  pickSourceId,
+  resolveSource,
+  onSourcesChanged,
+} from "../sources/registry";
 
 // Source has its own anime route (AniList id + sub/dub) but is not anime-only
 export const sourceSupportsAnime = (sourceId) =>
-  PLAYER_SOURCES.find((s) => s.id === sourceId)?.supportsAnime ?? false;
+  getSource(sourceId)?.supportsAnime ?? false;
 
 // Source is usable for anime: anime-only (tagged) or anime-capable
 export const sourceIsAnimeCapable = (sourceId) => {
-  const src = PLAYER_SOURCES.find((s) => s.id === sourceId);
-  return !!(src && (src.tag || src.supportsAnime));
+  const src = getSource(sourceId);
+  return !!(src && (src.tag || src.supportsAnime || src.animeCapable));
+};
+
+// Default source for anime: HiAnime unless disabled, else the first enabled
+// anime-capable source
+export const pickAnimeSourceId = (preferred) => {
+  const enabled = getPlayerSources();
+  const ok = (id) => enabled.some((s) => s.id === id) && sourceIsAnimeCapable(id);
+  if (preferred && ok(preferred)) return preferred;
+  if (ok(ANIME_DEFAULT_SOURCE)) return ANIME_DEFAULT_SOURCE;
+  return enabled.find((s) => sourceIsAnimeCapable(s.id))?.id ?? ANIME_DEFAULT_SOURCE;
 };
 
 /**
@@ -489,7 +535,7 @@ export const getAnimeSourceUrl = (
   dubMode = "sub",
   extraParams = {},
 ) => {
-  const src = PLAYER_SOURCES.find((s) => s.id === sourceId);
+  const src = getSource(sourceId);
   if (!src?.animeUrl || !anilistId || !episode) return null;
   const url = new URL(
     src.animeUrl(anilistId, episode, dubMode === "dub" ? "dub" : "sub"),
@@ -503,9 +549,9 @@ export const getAnimeSourceUrl = (
   return url.toString();
 };
 
-// Return the next non-async source after `currentId` in PLAYER_SOURCES order
+// Return the next enabled non-async source after `currentId` in registry order
 export const getNextNonAsyncSource = (currentId) => {
-  const nonAsync = PLAYER_SOURCES.filter((s) => !s.async);
+  const nonAsync = getPlayerSources().filter((s) => !s.async);
   if (nonAsync.length === 0) return null;
   const idx = nonAsync.findIndex((s) => s.id === currentId);
   // If currentId is itself non-async, return the next one (wrap around).

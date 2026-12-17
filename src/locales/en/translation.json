@@ -135,7 +135,8 @@
       "interface": "Interface",
       "library": "Library",
       "backup": "Backup",
-      "storage": "Storage & Data"
+      "storage": "Storage & Data",
+      "sources": "Sources"
     },
     "topBar": {
       "searchPlaceholder": "Search on this page…",
@@ -191,6 +192,10 @@
       "storage": {
         "title": "Storage & Data",
         "subtitle": "Clear cache, watch progress, downloads, or reset the entire app"
+      },
+      "sources": {
+        "title": "Sources & Media Servers",
+        "subtitle": "Your own media servers and which player sources are available"
       }
     },
     "general": {
@@ -404,6 +409,69 @@
       "home": "🏠  Home",
       "history": "🕐  Library / History",
       "downloads": "⬇  Downloads"
+    },
+    "sources": {
+      "title": "Player Sources",
+      "description": "Choose which sources appear in the player's source menu. Media servers you add above show up here automatically.",
+      "kindLibrary": "Your library",
+      "kindBuiltin": "Built-in"
+    },
+    "mediaServers": {
+      "title": "Media Servers",
+      "description": "Play titles straight from your own Jellyfin, Emby or Plex server, or from a local / NAS folder. Each server becomes a source in the player; titles are matched by TMDB id (or by name and year).",
+      "type": "Type",
+      "localLabel": "Local / NAS folder",
+      "help": {
+        "jellyfin": "Create an API key in Jellyfin under Dashboard → API Keys (or use a user's access token).",
+        "emby": "Create an API key in Emby under Settings → Advanced → API Keys.",
+        "plex": "Use your X-Plex-Token (Plex Web → any item → ⋯ → Get Info → View XML, the token is in the URL).",
+        "local": "Pick folders on this computer or a mounted NAS share (SMB/NFS). Recommended naming: \"Movie (2010)/Movie (2010).mkv\" and \"Show/Season 1/Show S01E01.mkv\". Adding [tmdbid-123] to a folder name gives an exact match."
+      },
+      "name": "Name",
+      "url": "Server URL",
+      "plexToken": "X-Plex-Token",
+      "apiKey": "API key / access token",
+      "tokenUnchanged": "•••••• (unchanged)",
+      "userId": "User ID (optional)",
+      "userIdPlaceholder": "Auto-detect",
+      "folders": "Library folders",
+      "addFolder": "Add",
+      "playback": "Playback",
+      "playbackModes": {
+        "auto": "Auto",
+        "direct": "Direct play",
+        "transcode": "Transcode (HLS)"
+      },
+      "playbackHint": "Auto plays MP4/WebM with H.264/VP9/AV1 directly and lets the server transcode everything else (e.g. MKV, HEVC, DTS).",
+      "errUrl": "Enter a URL starting with http:// or https://",
+      "errToken": "An API key / token is required",
+      "errPaths": "Add at least one folder",
+      "cancel": "Cancel",
+      "test": "Test",
+      "testing": "Testing…",
+      "rescan": "Rescan",
+      "edit": "Edit",
+      "remove": "Remove",
+      "confirmRemove": "Remove \"{{name}}\"?",
+      "add": "Add media server",
+      "pickerHint": "Select {{names}} from the source menu in the player to play from your library."
+    },
+    "homeSections": {
+      "description": "Drag to reorder, toggle to show or hide. Add your own rows such as Korean dramas, variety shows, a TMDB list or what was recently added to your media server.",
+      "kindPreset": "Presets",
+      "titlePlaceholder": "Row title (optional)",
+      "tv": "TV series",
+      "movie": "Movies",
+      "anyGenre": "Any genre",
+      "anyLanguage": "Any original language",
+      "countryPlaceholder": "Origin country (e.g. KR, CN)",
+      "listIdPlaceholder": "TMDB list id (themoviedb.org/list/<id>)",
+      "noServers": "Add a media server under Settings → Sources first.",
+      "recentOn": "Recently added on {{name}}",
+      "add": "Add row",
+      "addSection": "Add row",
+      "rename": "Rename",
+      "remove": "Remove row"
     }
   },
   "closeConfirm": {
@@ -747,7 +815,9 @@
     "download": "Download",
     "noProgressTrackingTitle": "No automatic progress tracking for this source",
     "noTracking": "⚠ no tracking",
-    "markProgress": "Mark progress:"
+    "markProgress": "Mark progress:",
+    "notFoundOnSource": "Movie not found on {{source}}",
+    "tryDifferentSource": "Try a different source from the source menu."
   },
   "home": {
     "rows": {
@@ -764,7 +834,22 @@
     },
     "heroType": "Trending · Movie",
     "watchNow": "Watch Now",
-    "moreInfo": "More Info"
+    "moreInfo": "More Info",
+    "sectionTypes": {
+      "tmdbDiscover": "TMDB Discover",
+      "tmdbList": "TMDB List",
+      "mediaServerRecent": "Recently added (media server)"
+    },
+    "presets": {
+      "kdrama": "Korean Dramas",
+      "cdrama": "Chinese Dramas",
+      "jdrama": "Japanese Dramas",
+      "anime": "Anime Series",
+      "variety": "Reality & Variety Shows",
+      "talk": "Talk Shows",
+      "documentaries": "Documentaries",
+      "chineseMovies": "Chinese Movies"
+    }
   },
   "mediaCard": {
     "noImage": "No Image",
@@ -913,7 +998,8 @@
       "generic": "Error",
       "trySourceOrDub": "Try a different source, or switch sub/dub.",
       "resolveIdFailed": "Could not resolve the {{idLabel}} for this title",
-      "errorTrySource": "{{error}}. Try a different source."
+      "errorTrySource": "{{error}}. Try a different source.",
+      "episodeNotFoundOnSource": "Episode not found on {{source}}"
     },
     "popout": {
       "playing": "Playing in pop-out window",

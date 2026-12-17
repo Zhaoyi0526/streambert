@@ -15,10 +15,14 @@ export const BACKUP_KEYS = [
   // UI / layout preferences
   "homeRowOrder",
   "homeRowVisible",
+  "homeSections",
   "homeViewMode",
   "startPage",
   // Player preferences
   "playerSource",
+  "disabledSources",
+  // Media servers (tokens stay in the OS secure store, not in backups)
+  "mediaServers",
   "hianimeDubMode",
   "introSkipMode",
   // Other Stuff

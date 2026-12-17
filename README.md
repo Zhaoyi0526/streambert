@@ -53,6 +53,26 @@ You can also watch Anime, the App checks if a Movie or Series is an Anime and th
 Media Files for Animes are scraped from AllManga.to (i stole this mechanic from [ani-cli](https://github.com/pystardust/ani-cli)). The App directly gets .mp4 Files and doesnt evem show you the AllManga website, you can also download these Files, just like any other Content.
 
 
+## Your Own Media Servers
+Under **Settings → Sources** you can add your own **Jellyfin**, **Emby** or **Plex** server, or a **local / NAS folder** (any mounted SMB/NFS share). Each one becomes a source in the player's source menu.
+
+- Titles are matched by TMDB id (Jellyfin/Emby/Plex provider ids, or a `[tmdbid-123]` tag in a folder name), falling back to name + year in any language TMDB knows.
+- Recommended folder naming: `Movie (2010)/Movie (2010).mkv` and `Show/Season 1/Show S01E01.mkv`.
+- Playback mode **Auto** direct-plays browser-friendly files (MP4/WebM, H.264/VP9/AV1) and asks the server to transcode to HLS for everything else (MKV, HEVC, DTS, …).
+- Tokens / API keys are stored in the OS keychain and are not included in backups.
+
+Sources you don't use can be hidden under **Settings → Sources → Player Sources**.
+
+## Custom Home Rows
+**Settings → Interface → Home Page Layout** lets you reorder, hide and add rows: presets (Korean / Chinese / Japanese dramas, reality & variety shows, talk shows, documentaries, …), any TMDB Discover query (genre, original language, origin country, sort), a TMDB list, or "Recently added" on one of your media servers.
+
+## Extending (for developers)
+- **Player sources** are pluggable: register a provider with `registerSourceProvider({ id, getSources })` from [`src/sources/registry.js`](src/sources/registry.js). A source is either an *embed* source (`movieUrl` / `tvUrl`) or a *resolver* source (`async: true` + `resolve(ctx)` returning a player URL). See [`src/sources/mediaServers.js`](src/sources/mediaServers.js) and [`src/ipc/mediaServers.js`](src/ipc/mediaServers.js).
+- **Home rows** are pluggable: `registerSectionType({ id, labelKey, load(ctx, params) })` in [`src/home/sections.js`](src/home/sections.js).
+- Run `npm test` for the media library matching tests.
+
+---
+
 ## Requirements
 
 - [Node.js](https://nodejs.org/) (>=22.12.0) installed (only if you aren't using [prebuilt Binaries](https://codeberg.org/truelockmc/streambert/releases/latest))
